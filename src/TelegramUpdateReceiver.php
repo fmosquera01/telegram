@@ -27,6 +27,16 @@ final class TelegramUpdateReceiver
             throw new RuntimeException('Telegram webhook is configured. Disable it before starting the Long Polling receiver.');
         }
 
+        register_shutdown_function(static function (): void {
+            $error = error_get_last();
+            if ($error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+                error_log('[FML Telegram receiver][' . date('c') . '] Fatal PHP error: '
+                    . self::safeError((string) $error['message']));
+            }
+            error_log('[FML Telegram receiver][' . date('c') . '] Process ended.');
+        });
+        error_log('[FML Telegram receiver][' . date('c') . '] Long Polling receiver started.');
+
         $offset = self::getOffset();
         while (true) {
             try {
@@ -40,7 +50,7 @@ final class TelegramUpdateReceiver
                     self::saveOffset($offset);
                 }
             } catch (Throwable $exception) {
-                error_log('[FML Telegram receiver] ' . self::safeError($exception->getMessage()));
+                error_log('[FML Telegram receiver][' . date('c') . '] ' . self::safeError($exception->getMessage()));
                 sleep(3);
             }
         }
