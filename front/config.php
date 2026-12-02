@@ -207,14 +207,26 @@ echo '</tbody></table></div></section>';
 echo '<section class="mb-4" data-fml-section="ad">';
 echo '<section class="mb-4" data-fml-section="ad">';
 $receiverStatus = ReceiverManager::status();
-$receiverLabels = ['running' => 'En ejecución', 'stopped' => 'Detenido', 'unsupported' => 'Disponible en Ubuntu (systemd no instalado)'];
-$receiverLabel = $receiverLabels[$receiverStatus] ?? 'Desconocido';
+$receiverLinux = PHP_OS_FAMILY === 'Linux';
+$receiverEnabled = $receiverLinux ? ReceiverManager::isEnabled() : ($receiverStatus === 'running');
+if ($receiverStatus === 'running') {
+    $receiverLabel = 'En ejecución';
+} elseif ($receiverLinux && $receiverEnabled) {
+    $receiverLabel = 'Habilitado; esperando inicio o recuperación automática';
+} else {
+    $receiverLabel = $receiverStatus === 'unsupported' ? 'No compatible' : 'Detenido';
+}
+$startDisabled = $receiverStatus === 'running' || ($receiverLinux && $receiverEnabled);
+$stopDisabled = $receiverStatus !== 'running' && (!$receiverLinux || !$receiverEnabled);
 echo '<div class="card card-body mt-3"><h4>Receptor de comandos Telegram</h4>';
 echo '<p>Estado: <strong>' . plugin_telegram_escape($receiverLabel) . '</strong></p>';
+if ($receiverLinux) {
+    echo '<p class="text-muted">La recuperación automática se ejecuta desde el cron externo de GLPI cada minuto. Detener deshabilita también la recuperación.</p>';
+}
 echo '<div class="d-flex flex-wrap gap-2">';
 foreach ([
-    ['receiver_start', 'Iniciar', 'btn-success', $receiverStatus !== 'stopped'],
-    ['receiver_stop', 'Detener', 'btn-danger', $receiverStatus !== 'running'],
+    ['receiver_start', 'Iniciar', 'btn-success', $startDisabled],
+    ['receiver_stop', 'Detener', 'btn-danger', $stopDisabled],
     ['receiver_status', 'Estado', 'btn-secondary', false],
 ] as [$receiverAction, $receiverText, $receiverClass, $disabled]) {
     echo '<form method="post" action="config.form.php">';
