@@ -4,7 +4,6 @@ namespace GlpiPlugin\Telegram;
 
 use CronTask;
 use Throwable;
-use GlpiPlugin\\Telegram\\ReceiverManager;
 
 final class Worker
 {
