@@ -4,6 +4,7 @@ namespace GlpiPlugin\Telegram;
 
 use CronTask;
 use Throwable;
+use GlpiPlugin\\Telegram\\ReceiverManager;
 
 final class Worker
 {
@@ -17,6 +18,9 @@ final class Worker
         }
         if ($name === 'sla') {
             return ['description' => __('Notify about upcoming and overdue ticket SLAs', 'telegram')];
+        }
+        if ($name === 'receiver') {
+            return ['description' => __('Keep the Telegram command receiver running when enabled', 'telegram')];
         }
 
         return [];
@@ -128,6 +132,23 @@ final class Worker
         }
 
         return true;
+    }
+
+    /**
+     * Recover the Telegram Long Polling process from GLPI's external CLI cron.
+     */
+    public static function cronReceiver(?CronTask $task = null): bool
+    {
+        try {
+            $ok = ReceiverManager::supervise();
+            if ($task instanceof CronTask && $ok) {
+                $task->addVolume(1);
+            }
+            return $ok;
+        } catch (Throwable $exception) {
+            error_log('[FML Telegram receiver cron][' . date('c') . '] ' . $exception->getMessage());
+            return false;
+        }
     }
 
     /**
