@@ -226,31 +226,46 @@ final class ReceiverManager
 
     private static function startLinux(): string
     {
-        if (self::linuxStatus() === 'running') {
+        $guardPath = self::stateDirectory() . DIRECTORY_SEPARATOR . 'receiver-start.lock';
+        $guard = fopen($guardPath, 'c');
+        if ($guard === false) {
+            throw new RuntimeException('No se pudo abrir el bloqueo de inicio del receptor.');
+        }
+
+        try {
+            if (!flock($guard, LOCK_EX)) {
+                throw new RuntimeException('No se pudo bloquear el inicio del receptor.');
+            }
+            if (self::linuxStatus() === 'running') {
+                return 'running';
+            }
+
+            [$root, $receiver, $php] = self::paths();
+            $pidFile = self::pidFile();
+            $logFile = self::stateDirectory() . DIRECTORY_SEPARATOR . 'receiver.log';
+            $command = '(cd ' . escapeshellarg($root)
+                . ' && exec nohup ' . escapeshellarg($php) . ' -f ' . escapeshellarg($receiver)
+                . ' >> ' . escapeshellarg($logFile) . ' 2>&1 < /dev/null) & echo $!';
+            $output = [];
+            $code = 0;
+            exec($command, $output, $code);
+            $pid = $code === 0 && isset($output[0]) ? (int) trim($output[0]) : 0;
+            if ($pid < 2) {
+                throw new RuntimeException('Ubuntu no devolvió un PID válido al iniciar el receptor PHP.');
+            }
+            file_put_contents($pidFile, (string) $pid, LOCK_EX);
+            usleep(700000);
+            if (self::linuxStatus() !== 'running') {
+                @unlink($pidFile);
+                $details = is_file($logFile) ? trim((string) file_get_contents($logFile)) : '';
+                throw new RuntimeException('El receptor PHP terminó al iniciar en Ubuntu.'
+                    . ($details !== '' ? ' Detalle: ' . mb_substr($details, 0, 300) : ' Revise los permisos y el registro del receptor.'));
+            }
             return 'running';
+        } finally {
+            flock($guard, LOCK_UN);
+            fclose($guard);
         }
-        [$root, $receiver, $php] = self::paths();
-        $pidFile = self::pidFile();
-        $logFile = self::stateDirectory() . DIRECTORY_SEPARATOR . 'receiver.log';
-        $command = '(cd ' . escapeshellarg($root)
-            . ' && exec nohup ' . escapeshellarg($php) . ' -f ' . escapeshellarg($receiver)
-            . ' >> ' . escapeshellarg($logFile) . ' 2>&1 < /dev/null) & echo $!';
-        $output = [];
-        $code = 0;
-        exec($command, $output, $code);
-        $pid = $code === 0 && isset($output[0]) ? (int) trim($output[0]) : 0;
-        if ($pid < 2) {
-            throw new RuntimeException('Ubuntu no devolvió un PID válido al iniciar el receptor PHP.');
-        }
-        file_put_contents($pidFile, (string) $pid, LOCK_EX);
-        usleep(700000);
-        if (self::linuxStatus() !== 'running') {
-            @unlink($pidFile);
-            $details = is_file($logFile) ? trim((string) file_get_contents($logFile)) : '';
-            throw new RuntimeException('El receptor PHP terminó al iniciar en Ubuntu.'
-                . ($details !== '' ? ' Detalle: ' . mb_substr($details, 0, 300) : ' Revise los permisos y el registro del receptor.'));
-        }
-        return 'running';
     }
 
     private static function stopLinux(): string
