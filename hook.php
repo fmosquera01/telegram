@@ -21,6 +21,10 @@ function plugin_telegram_install()
             'frequency' => 5 * MINUTE_TIMESTAMP,
             'comment' => 'Check upcoming and overdue FML Telegram ticket SLAs',
         ],
+        'receiver' => [
+            'frequency' => MINUTE_TIMESTAMP,
+            'comment' => 'Recover the FML Telegram command receiver when enabled',
+        ],
     ];
 
     foreach ($tasks as $name => $options) {
