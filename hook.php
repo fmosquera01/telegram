@@ -6,12 +6,8 @@ use GlpiPlugin\Telegram\Worker;
 /**
  * Install FML Telegram tables, queue delivery and SLA alert tasks.
  */
-function plugin_telegram_install()
+function plugin_telegram_register_cron_tasks(): bool
 {
-    if (!Installer::install()) {
-        return false;
-    }
-
     $tasks = [
         'send' => [
             'frequency' => MINUTE_TIMESTAMP,
@@ -50,11 +46,19 @@ function plugin_telegram_install()
 }
 
 /**
- * Apply additive schema changes when GLPI upgrades the plugin.
+ * Install FML Telegram tables and register all plugin cron tasks.
+ */
+function plugin_telegram_install()
+{
+    return Installer::install() && plugin_telegram_register_cron_tasks();
+}
+
+/**
+ * Apply additive schema changes and register tasks introduced by upgrades.
  */
 function plugin_telegram_upgrade($oldVersion)
 {
-    return Installer::install();
+    return Installer::install() && plugin_telegram_register_cron_tasks();
 }
 
 /**
