@@ -27,6 +27,56 @@ final class ReceiverManager
         return self::stateDirectory() . DIRECTORY_SEPARATOR . 'receiver.pid';
     }
 
+    private static function enabledFile(): string
+    {
+        return self::stateDirectory() . DIRECTORY_SEPARATOR . 'receiver.enabled';
+    }
+
+    /**
+     * Whether the administrator wants the Linux receiver kept online.
+     */
+    public static function isEnabled(): bool
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return false;
+        }
+        $file = self::enabledFile();
+        return is_file($file) && trim((string) @file_get_contents($file)) === '1';
+    }
+
+    private static function setEnabled(bool $enabled): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return;
+        }
+        $file = self::enabledFile();
+        if ($enabled) {
+            if (file_put_contents($file, "1\n", LOCK_EX) === false) {
+                throw new RuntimeException('No se pudo guardar el estado deseado del receptor.');
+            }
+        } elseif (is_file($file) && !@unlink($file)) {
+            throw new RuntimeException('No se pudo deshabilitar la recuperación automática del receptor.');
+        }
+    }
+
+    /**
+     * Called only by GLPI's external CLI cron task, never by the web request.
+     */
+    public static function supervise(): bool
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || !self::isEnabled()) {
+            return true;
+        }
+
+        try {
+            self::startLinux();
+            return true;
+        } catch (\Throwable $exception) {
+            error_log('[FML Telegram supervisor][' . date('c') . '] ' . $exception->getMessage());
+            return false;
+        }
+    }
+
     private static function paths(): array
     {
         if (!defined('GLPI_ROOT')) {
@@ -265,7 +315,8 @@ final class ReceiverManager
     public static function start(): string
     {
         if (PHP_OS_FAMILY === 'Linux') {
-            return self::startLinux();
+            self::setEnabled(true);
+            return self::linuxStatus() === 'running' ? 'running' : 'starting';
         }
         if (PHP_OS_FAMILY !== 'Windows') {
             throw new RuntimeException('Sistema operativo no compatible para controlar el receptor.');
@@ -305,6 +356,7 @@ final class ReceiverManager
     public static function stop(): string
     {
         if (PHP_OS_FAMILY === 'Linux') {
+            self::setEnabled(false);
             return self::stopLinux();
         }
         if (PHP_OS_FAMILY !== 'Windows') {
