@@ -236,6 +236,9 @@ final class ReceiverManager
             if (!flock($guard, LOCK_EX)) {
                 throw new RuntimeException('No se pudo bloquear el inicio del receptor.');
             }
+            if (!self::isEnabled()) {
+                return 'stopped';
+            }
             if (self::linuxStatus() === 'running') {
                 return 'running';
             }
@@ -270,32 +273,46 @@ final class ReceiverManager
 
     private static function stopLinux(): string
     {
-        $file = self::pidFile();
-        [, $receiver] = self::paths();
-        $pid = is_file($file) ? (int) trim((string) file_get_contents($file)) : 0;
-        if ($pid < 2 || !self::linuxProcess($pid, $receiver)) {
-            $pid = self::findRunningLinuxProcess($receiver);
-        }
-        if ($pid < 2 || !self::linuxProcess($pid, $receiver)) {
-            @unlink($file);
-            return 'stopped';
-        }
-        if (function_exists('posix_kill')) {
-            @posix_kill($pid, 15);
-        } else {
-            exec('/bin/kill -TERM ' . $pid . ' 2>&1', $output, $code);
-            if ($code !== 0) {
-                throw new RuntimeException('No se pudo enviar la señal de detención al receptor PHP.');
+        $guardPath = self::stateDirectory() . DIRECTORY_SEPARATOR . 'receiver-start.lock';
+        $guard = fopen($guardPath, 'c');
+        if ($guard === false || !flock($guard, LOCK_EX)) {
+            if (is_resource($guard)) {
+                fclose($guard);
             }
+            throw new RuntimeException('No se pudo bloquear la detención del receptor.');
         }
-        for ($attempt = 0; $attempt < 30; $attempt++) {
-            if (!self::linuxProcess($pid, $receiver)) {
+
+        try {
+            $file = self::pidFile();
+            [, $receiver] = self::paths();
+            $pid = is_file($file) ? (int) trim((string) file_get_contents($file)) : 0;
+            if ($pid < 2 || !self::linuxProcess($pid, $receiver)) {
+                $pid = self::findRunningLinuxProcess($receiver);
+            }
+            if ($pid < 2 || !self::linuxProcess($pid, $receiver)) {
                 @unlink($file);
                 return 'stopped';
             }
-            usleep(100000);
+            if (function_exists('posix_kill')) {
+                @posix_kill($pid, 15);
+            } else {
+                exec('/bin/kill -TERM ' . $pid . ' 2>&1', $output, $code);
+                if ($code !== 0) {
+                    throw new RuntimeException('No se pudo enviar la señal de detención al receptor PHP.');
+                }
+            }
+            for ($attempt = 0; $attempt < 30; $attempt++) {
+                if (!self::linuxProcess($pid, $receiver)) {
+                    @unlink($file);
+                    return 'stopped';
+                }
+                usleep(100000);
+            }
+            throw new RuntimeException('El receptor recibió la orden de detenerse, pero continúa activo.');
+        } finally {
+            flock($guard, LOCK_UN);
+            fclose($guard);
         }
-        throw new RuntimeException('El receptor recibió la orden de detenerse, pero continúa activo.');
     }
 
     public static function status(): string
