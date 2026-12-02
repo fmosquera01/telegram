@@ -19,14 +19,20 @@ $action = (string) ($_POST['action'] ?? '');
 
 try {
     if ($action === 'receiver_start') {
-        ReceiverManager::start();
-        Session::addMessageAfterRedirect('Receptor Telegram iniciado correctamente.', false, INFO);
+        $startResult = ReceiverManager::start();
+        Session::addMessageAfterRedirect(
+            $startResult === 'starting'
+                ? 'Receptor habilitado. GLPI lo iniciará desde su tarea cron en el próximo ciclo (normalmente dentro de un minuto).'
+                : 'Receptor Telegram iniciado correctamente.',
+            false,
+            INFO
+        );
     } elseif ($action === 'receiver_stop') {
         ReceiverManager::stop();
         Session::addMessageAfterRedirect('Receptor Telegram detenido.', false, INFO);
     } elseif ($action === 'receiver_status') {
         $status = ReceiverManager::status();
-        $label = ['running' => 'En ejecución', 'stopped' => 'Detenido', 'unsupported' => 'Control disponible en Laragon; Ubuntu utilizará systemd.'][$status] ?? 'Desconocido';
+        $label = ['running' => 'En ejecución', 'stopped' => 'Detenido', 'unsupported' => 'No compatible'][$status] ?? 'Desconocido';
         Session::addMessageAfterRedirect('Estado del receptor: ' . $label . '.', false, INFO);
     } elseif ($action === 'test_bot') {
         $bot = (new TelegramClient())->getMe();
