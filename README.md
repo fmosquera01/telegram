@@ -51,7 +51,7 @@ La implementación actual incluye:
 
 **Estado: versión de pruebas 0.2.95.** El subsistema AD incluye solicitudes, auditoría, registro/aprobación de agentes, secreto HMAC individual cifrado, endpoint autenticado y cola de operaciones. La versión 0.2.78 añade `/bloqueados`, paginación de 10 cuentas y selección individual; solo muestra usuarios habilitados y bloqueados. El agente vuelve a comprobar que la cuenta siga habilitada antes de desbloquearla. La recuperación del secreto ahora informa causas técnicas sin exponer credenciales y dispone de una prueba automatizada de cifrado/descifrado. La interfaz administrativa se separa en Inicio, Notificaciones, Cola de salida y Active Directory. Esta versión debe validarse primero en el GLPI de laboratorio; no desplegar en producción hasta completar las pruebas funcionales y de integración.
 
-El trabajo se limita a este repositorio y a la rama `main`. Ningún otro plugin ni el núcleo de GLPI se modifica. El cron `send` permanece dedicado exclusivamente a notificaciones; la recepción interactiva de Telegram y la comunicación con el agente AD operan por procesos independientes y no dependen del ciclo de un minuto de la cola de notificaciones.
+El trabajo se limita a este repositorio. Esta propuesta se desarrolla en `feature/receiver-auto-recovery` y se integrará en `main` después de las validaciones. Ningún otro plugin ni el núcleo de GLPI se modifica. El cron `send` permanece dedicado exclusivamente a notificaciones; la recepción interactiva de Telegram y la comunicación con el agente AD operan por procesos independientes y no dependen del ciclo de un minuto de la cola de notificaciones.
 
 
 ### Recuperación automática del receptor Linux (0.2.95)
@@ -92,6 +92,7 @@ php tests/ad-request.php
 php tests/agent-auth.php
 php tests/agent-secret-store.php
 php tests/ad-agent-queue.php
+php tests/receiver-supervisor.php
 ```
 
 La prueba `agent-secret-store.php` crea un directorio temporal aislado y verifica que un secreto individual se cifra, se recupera sin alteraciones y distingue la ausencia de la clave de cifrado. No accede a la base de datos real ni modifica secretos de agentes existentes.
