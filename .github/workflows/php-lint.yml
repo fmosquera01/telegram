@@ -31,6 +31,8 @@ jobs:
         run: php tests/agent-registry-migration.php
       - name: Run AD agent queue contract tests
         run: php tests/ad-agent-queue.php
+      - name: Run Telegram receiver supervisor state test
+        run: php tests/receiver-supervisor.php
 
 
   windows-agent-syntax:
