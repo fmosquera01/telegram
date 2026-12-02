@@ -82,7 +82,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 La prueba descifra la configuración con DPAPI LocalMachine y envía una petición HMAC real usando `curl.exe` con validación TLS normal. Usa intencionalmente la acción no soportada `hmac_test`: HTTP 400 `unsupported_action` confirma la autenticación sin reclamar ni ejecutar solicitudes de Active Directory.
 
 
-## Pruebas de la versión 0.2.78
+## Pruebas de la versión 0.2.95
 
 En el entorno de desarrollo, ejecutar desde la raíz del repositorio:
 
