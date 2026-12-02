@@ -216,7 +216,7 @@ if ($receiverStatus === 'running') {
 } else {
     $receiverLabel = $receiverStatus === 'unsupported' ? 'No compatible' : 'Detenido';
 }
-$startDisabled = $receiverStatus === 'running' || ($receiverLinux && $receiverEnabled);
+$startDisabled = $receiverLinux ? $receiverEnabled : ($receiverStatus === 'running');
 $stopDisabled = $receiverStatus !== 'running' && (!$receiverLinux || !$receiverEnabled);
 echo '<div class="card card-body mt-3"><h4>Receptor de comandos Telegram</h4>';
 echo '<p>Estado: <strong>' . plugin_telegram_escape($receiverLabel) . '</strong></p>';
