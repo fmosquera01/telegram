@@ -6,7 +6,7 @@ Plugin central de notificaciones Telegram para GLPI 11.
 - **Identificador técnico / directorio:** `telegram`
 - **Repositorio:** https://github.com/fmosquera01/telegram
 - **Rama de desarrollo:** `main`
-- **Versión de desarrollo:** `0.2.84`
+- **Versión de desarrollo:** `0.2.95`
 - **GLPI objetivo:** 11.0.11
 - **PHP objetivo:** 8.2 o superior, sujeto a validación final con GLPI 11.0.11
 
@@ -49,9 +49,20 @@ La implementación actual incluye:
 - Workflow de GitHub Actions para revisar sintaxis PHP y ejecutar pruebas de contrato de la API.
 - Integración controlada de Active Directory mediante agentes Windows autenticados con HMAC individual, registro/aprobación/revocación en GLPI y asignación explícita de solicitudes por identificador de agente.
 
-**Estado: versión de pruebas 0.2.84.** El subsistema AD incluye solicitudes, auditoría, registro/aprobación de agentes, secreto HMAC individual cifrado, endpoint autenticado y cola de operaciones. La versión 0.2.78 añade `/bloqueados`, paginación de 10 cuentas y selección individual; solo muestra usuarios habilitados y bloqueados. El agente vuelve a comprobar que la cuenta siga habilitada antes de desbloquearla. La recuperación del secreto ahora informa causas técnicas sin exponer credenciales y dispone de una prueba automatizada de cifrado/descifrado. La interfaz administrativa se separa en Inicio, Notificaciones, Cola de salida y Active Directory. Esta versión debe validarse primero en el GLPI de laboratorio; no desplegar en producción hasta completar las pruebas funcionales y de integración.
+**Estado: versión de pruebas 0.2.95.** El subsistema AD incluye solicitudes, auditoría, registro/aprobación de agentes, secreto HMAC individual cifrado, endpoint autenticado y cola de operaciones. La versión 0.2.78 añade `/bloqueados`, paginación de 10 cuentas y selección individual; solo muestra usuarios habilitados y bloqueados. El agente vuelve a comprobar que la cuenta siga habilitada antes de desbloquearla. La recuperación del secreto ahora informa causas técnicas sin exponer credenciales y dispone de una prueba automatizada de cifrado/descifrado. La interfaz administrativa se separa en Inicio, Notificaciones, Cola de salida y Active Directory. Esta versión debe validarse primero en el GLPI de laboratorio; no desplegar en producción hasta completar las pruebas funcionales y de integración.
 
 El trabajo se limita a este repositorio y a la rama `main`. Ningún otro plugin ni el núcleo de GLPI se modifica. El cron `send` permanece dedicado exclusivamente a notificaciones; la recepción interactiva de Telegram y la comunicación con el agente AD operan por procesos independientes y no dependen del ciclo de un minuto de la cola de notificaciones.
+
+
+### Recuperación automática del receptor Linux (0.2.95)
+
+- El botón **Iniciar** guarda un estado deseado persistente en `files/_plugins/telegram/receiver.enabled`; el proceso lo inicia la tarea externa `receiver` de GLPI desde CLI.
+- La tarea `receiver` se registra tanto al instalar como al actualizar el plugin y se ejecuta cada minuto.
+- Si el administrador pulsa **Detener**, se elimina el estado deseado y el supervisor no vuelve a iniciar el proceso.
+- El inicio y la detención se serializan con un bloqueo para evitar procesos duplicados o una carrera con el botón Detener.
+- El registro del receptor incluye marcas de tiempo ISO 8601 y errores fatales detectables durante el cierre de PHP.
+- En Linux, el proceso iniciado por la tarea externa hereda el contexto de ejecución de cron, evitando que quede ligado al cgroup de Apache. Debe verificarse en el servidor después del despliegue mediante `/proc/<pid>/cgroup`.
+- No se instala una unidad systemd ni se modifica sudoers. Los archivos persistentes existentes, incluida `telegram.key`, se conservan.
 
 ## Documentación
 
