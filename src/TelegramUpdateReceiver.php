@@ -21,12 +21,6 @@ final class TelegramUpdateReceiver
             throw new RuntimeException('Another FML Telegram receiver process is already running.');
         }
 
-        $client = new TelegramClient();
-        $webhook = $client->getWebhookInfo();
-        if (!empty($webhook['url'])) {
-            throw new RuntimeException('Telegram webhook is configured. Disable it before starting the Long Polling receiver.');
-        }
-
         register_shutdown_function(static function (): void {
             $error = error_get_last();
             if ($error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
@@ -36,6 +30,14 @@ final class TelegramUpdateReceiver
             error_log('[FML Telegram receiver][' . date('c') . '] Process ended.');
         });
         error_log('[FML Telegram receiver][' . date('c') . '] Long Polling receiver started.');
+
+        $client = new TelegramClient();
+        $webhook = $client->getWebhookInfo();
+        if (!empty($webhook['url'])) {
+            throw new RuntimeException('Telegram webhook is configured. Disable it before starting the Long Polling receiver.');
+        }
+
+        error_log('[FML Telegram receiver][' . date('c') . '] Long Polling receiver ready.');
 
         $offset = self::getOffset();
         while (true) {
