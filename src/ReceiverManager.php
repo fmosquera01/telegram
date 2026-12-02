@@ -274,6 +274,9 @@ final class ReceiverManager
         [, $receiver] = self::paths();
         $pid = is_file($file) ? (int) trim((string) file_get_contents($file)) : 0;
         if ($pid < 2 || !self::linuxProcess($pid, $receiver)) {
+            $pid = self::findRunningLinuxProcess($receiver);
+        }
+        if ($pid < 2 || !self::linuxProcess($pid, $receiver)) {
             @unlink($file);
             return 'stopped';
         }
